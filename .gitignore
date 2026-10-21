@@ -37,4 +37,5 @@ frontend/build/
 # =========================
 
 .DS_Store
-Thumbs.db
+Thumbs.dbbackend/bookmyvenue/db.sqlite3
+backend/bookmyvenue/Media/
