@@ -1,6 +1,11 @@
-import {PaymentElement,useStripe,useElements} from "@stripe/react-stripe-js";
-import axios from "axios";
+import {
+  PaymentElement,
+  useStripe,
+  useElements,
+} from "@stripe/react-stripe-js";
+
 import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 
 function PaymentForm({ booking }) {
 
@@ -12,9 +17,20 @@ function PaymentForm({ booking }) {
 
     e.preventDefault();
 
-    if (!stripe || !elements) return;
+    console.log("========== PAYMENT START ==========");
+    console.log("Booking:", booking);
+    console.log("Booking ID:", booking?.id);
+    console.log("Stripe:", stripe);
+    console.log("Elements:", elements);
+
+    if (!stripe || !elements) {
+      console.log("Stripe or Elements not ready");
+      return;
+    }
 
     try {
+
+      console.log("Confirming Stripe payment...");
 
       const { error, paymentIntent } =
         await stripe.confirmPayment({
@@ -22,56 +38,98 @@ function PaymentForm({ booking }) {
           redirect: "if_required",
         });
 
+      console.log("Stripe Error:", error);
+      console.log("Payment Intent:", paymentIntent);
+
+      // Stripe error
       if (error) {
+
+        console.log(
+          "STRIPE PAYMENT ERROR:",
+          error.message
+        );
+
         alert(error.message);
+
         return;
       }
 
-      const bookingData = {
-        venue: booking.venueId,
-        booking_date: booking.bookingDate,
-        guest_count: booking.guestCount,
-        time_slot: booking.timeSlot,
-        total_amount: booking.amount,
-      };
+      // No PaymentIntent returned
+      if (!paymentIntent) {
 
-      const token = localStorage.getItem("access");
+        console.log(
+          "No paymentIntent returned from Stripe"
+        );
 
-      console.log("TOKEN:", token);
+        alert("Payment response was not received.");
 
-      const bookingResponse = await axios.post(
-        "http://127.0.0.1:8000/api/bookings/create/",
-        bookingData,
+        return;
+      }
+
+      // Check payment status
+      console.log(
+        "PAYMENT STATUS:",
+        paymentIntent.status
+      );
+
+      if (paymentIntent.status !== "succeeded") {
+
+        console.log(
+          "Payment not successful:",
+          paymentIntent.status
+        );
+
+        alert(
+          `Payment status: ${paymentIntent.status}`
+        );
+
+        return;
+      }
+
+      console.log(
+        "Stripe payment succeeded!"
+      );
+
+      // Save payment in Django
+      console.log(
+        "Saving payment to database..."
+      );
+
+      const response = await api.post(
+        "payments/save-successful/",
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          booking_id: booking.id,
+          payment_intent_id: paymentIntent.id,
         }
       );
 
-      console.log("Booking Saved:", bookingResponse.data);
-
-      await axios.post(
-        "http://127.0.0.1:8000/api/payments/create/",
-        {
-          booking: bookingResponse.data.id,
-          amount: booking.amount,
-          transaction_id: paymentIntent.id,
-          payment_status: "SUCCESS",
-        }
+      console.log(
+        "PAYMENT SAVED:",
+        response.data
       );
-    navigate("/booking-success");
+
+      console.log(
+        "========== PAYMENT COMPLETE =========="
+      );
+
+      navigate("/booking-success", {
+        state: booking,
+      });
 
     } catch (error) {
-      
-      console.log("STATUS:", error.response?.status);
-      console.log("ERROR:", error.response?.data);
 
-      console.log(error);
+      console.error(
+        "PAYMENT ERROR:",
+        error.response?.data || error
+      );
 
-      alert("Payment Failed");
+      alert(
+        error.response?.data?.error ||
+        "Payment Failed"
+      );
     }
   };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
 
@@ -90,7 +148,8 @@ function PaymentForm({ booking }) {
 
         <button
           type="submit"
-          className="w-full mt-6 bg-blue-600 text-white p-3 rounded"
+          disabled={!stripe || !elements}
+          className="w-full mt-6 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white p-3 rounded"
         >
           Pay Now
         </button>

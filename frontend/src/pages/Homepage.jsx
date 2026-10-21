@@ -1,109 +1,563 @@
 import Navbar from "../components/Navbar";
+import Footer from "../components/footer";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import axios from "axios";
 
 function HomePage() {
-
     const [venues, setVenues] = useState([]);
+    const [search, setSearch] = useState("");
+    const [location, setLocation] = useState("");
+    const [locations, setLocations] = useState([]);
 
+    // Fetch venues
     useEffect(() => {
+        const loadVenues = async () => {
+            try {
+                const response = await axios.get(
+                    `http://127.0.0.1:8000/api/venues/?search=${search}&location=${location}`
+                );
 
-  const fetchVenues = async () => {
+                setVenues(response.data);
+            } catch (error) {
+                console.log(error);
+            }
+        };
 
-    try {
+        loadVenues();
+    }, [search, location]);
 
-      const response = await axios.get(
-        "http://127.0.0.1:8000/api/venues/"
-      );
+    // Fetch locations
+    useEffect(() => {
+        const loadLocations = async () => {
+            try {
+                const response = await axios.get(
+                    "http://127.0.0.1:8000/api/venues/locations/"
+                );
 
-      setVenues(response.data);
+                setLocations(response.data);
+            } catch (error) {
+                console.log(error);
+            }
+        };
 
-    } catch (error) {
+        loadLocations();
+    }, []);
 
-      console.log(error);
-    }
-  };
+    return (
+        <>
+            <Navbar />
 
-  fetchVenues();
+            <main className="bg-slate-50">
 
-}, []);
+                {/* ================= HERO ================= */}
+                <section className="relative overflow-hidden bg-gradient-to-br from-yellow-50 via-white to-slate-100">
+
+                    {/* Decorative shapes */}
+                    <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-yellow-200/40 blur-3xl"></div>
+                    <div className="absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-yellow-100/50 blur-3xl"></div>
+
+                    <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+
+                        <div className="mx-auto max-w-4xl text-center">
+
+                            {/* Small badge */}
+                            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm">
+                                <span className="h-2 w-2 rounded-full bg-yellow-400"></span>
+                                Find the perfect place for your special moments
+                            </div>
+
+                            {/* Heading */}
+                            <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
+                                Find Your{" "}
+                                <span className="text-yellow-500">
+                                    Perfect Venue
+                                </span>
+                            </h1>
+
+                            <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-gray-600 sm:text-lg">
+                                Discover beautiful halls, auditoriums, wedding
+                                venues, resorts and more. Find a place that
+                                perfectly matches your special occasion.
+                            </p>
+
+                            {/* ================= SEARCH BOX ================= */}
+                            <div className="mx-auto mt-10 max-w-4xl rounded-2xl border border-gray-200 bg-white p-3 shadow-xl shadow-gray-200/50">
+
+                                <div className="flex flex-col gap-3 md:flex-row">
+
+                                    {/* Location */}
+                                    <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 md:w-56">
+
+                                        <span className="text-xl">
+                                            
+                                        </span>
+
+                                        <select
+                                            value={location}
+                                            onChange={(e) =>
+                                                setLocation(e.target.value)
+                                            }
+                                            className="w-full bg-transparent text-sm font-medium text-gray-700 outline-none"
+                                        >
+                                            <option value="">
+                                                All Locations
+                                            </option>
+
+                                            {locations.map((loc) => (
+                                                <option
+                                                    key={loc}
+                                                    value={loc}
+                                                >
+                                                    {loc}
+                                                </option>
+                                            ))}
+                                        </select>
+
+                                    </div>
+
+                                    {/* Search */}
+                                    <div className="flex flex-1 items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+
+                                        <span className="text-xl">
+                                            🔎
+                                        </span>
+
+                                        <input
+                                            type="text"
+                                            placeholder="Search for a venue..."
+                                            value={search}
+                                            onChange={(e) =>
+                                                setSearch(e.target.value)
+                                            }
+                                            className="w-full bg-transparent text-sm text-gray-800 outline-none placeholder:text-gray-400"
+                                        />
+
+                                    </div>
+
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+                </section>
+
+                {/* ================= POPULAR LOCATIONS ================= */}
+                <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+
+                        <div>
+                            <p className="text-sm font-semibold uppercase tracking-wider text-yellow-500">
+                                Explore
+                            </p>
+
+                            <h2 className="mt-1 text-2xl font-bold text-gray-900">
+                                Popular Locations
+                            </h2>
+                        </div>
+
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-3">
+
+                        {locations.slice(0, 6).map((loc) => (
+                            <button
+                                key={loc}
+                                onClick={() => setLocation(loc)}
+                                className={`rounded-full border px-5 py-2.5 text-sm font-medium transition ${
+                                    location === loc
+                                        ? "border-yellow-400 bg-yellow-400 text-gray-900"
+                                        : "border-gray-200 bg-white text-gray-600 hover:border-yellow-300 hover:bg-yellow-50 hover:text-gray-900"
+                                }`}
+                            >
+                                 {loc}
+                            </button>
+                        ))}
+
+                    </div>
+                </section>
+
+{/* ================= FEATURED VENUES ================= */}
+<section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+
+    {/* Section Header */}
+    <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+
+        <div>
+            <div className="mb-3 flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-yellow-500"></span>
+
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-yellow-500">
+                    Explore
+                </p>
+            </div>
+
+            <h2 className="text-3xl font-extrabold tracking-tight text-gray-950 sm:text-4xl">
+                Featured Venues
+            </h2>
+
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-500 sm:text-base">
+                Discover beautiful venues for weddings, celebrations,
+                corporate events and unforgettable moments.
+            </p>
+        </div>
+
+        <div className="flex items-center gap-4">
+
+            <span className="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-500">
+                {venues.length} venue
+                {venues.length !== 1 ? "s" : ""}
+            </span>
+
+            <Link
+                to="/venues"
+                className="hidden rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:border-yellow-400 hover:bg-yellow-50 sm:inline-flex"
+            >
+                View all
+                <span className="ml-2">→</span>
+            </Link>
+
+        </div>
+
+    </div>
 
 
-  return (
-    <>
-      <Navbar />
+    {/* Venue Grid */}
+    <div className="mt-9 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 
-      <div className="container mx-auto px-6">
+        {venues.length > 0 ? (
 
-        {/* Hero Section */}
-        <section className="text-center py-20">
-          <h1 className="text-5xl font-bold">
-            Find Your Perfect Venue
-          </h1>
+            venues.map((venue) => (
 
-          <p className="mt-4 text-gray-600">
-            Book halls, auditoriums, wedding venues and more.
-          </p>
+                <article
+                    key={venue.id}
+                    className="group overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-gray-300 hover:shadow-2xl"
+                >
 
-          <input
-            type="text"
-            placeholder="Search venues..."
-            className="border p-3 mt-6 w-full max-w-md rounded"
-          />
-        </section>
+                    {/* ================= IMAGE ================= */}
+                    <div className="relative h-72 overflow-hidden">
 
-        {/* Featured Venues */}
-        <section>
-          <h2 className="text-3xl font-bold mb-8">
-            Featured Venues
-          </h2>
+                        <img
+                            src={`http://127.0.0.1:8000${venue.image}`}
+                            alt={venue.name}
+                            className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                        />
 
-            <div className="grid md:grid-cols-3 gap-6">
+                        {/* Dark gradient */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
 
-              {venues.map((venue) => (
 
-              <div
-                  key={venue.id}
-                  className="border rounded p-4 shadow"
-                  >
+                        {/* Available Badge */}
+                        <div className="absolute left-4 top-4">
 
-                  <img
-                      src="https://placehold.co/400x250"
-                      alt={venue.name}
-                      className="rounded"
-                  />
+                            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
 
-                  <h3 className="text-xl font-semibold mt-3">
-                      {venue.name}
-                  </h3>
+                                <span className="h-1.5 w-1.5 rounded-full bg-green-400"></span>
 
-                  <p className="text-gray-600">
-                      {venue.location}
-                  </p>
+                                Available
+                            </span>
 
-                  <p className="mt-2">
-                      ₹{venue.price}
-                  </p>
+                        </div>
 
-                  <Link
-                      to={`/venues/${venue.id}`}
-                      className="bg-black text-white px-4 py-2 mt-4 rounded inline-block"
-                  >
-                      View Details
-                  </Link>
 
-              </div>
+                        {/* Image bottom content */}
+                        <div className="absolute bottom-0 left-0 right-0 p-5">
 
-              ))}
+                            <h3 className="text-xl font-bold text-white">
+                                {venue.name}
+                            </h3>
+
+                            <p className="mt-1 flex items-center gap-1.5 text-sm text-white/80">
+                                <span></span>
+                                {venue.location}
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+                    {/* ================= CONTENT ================= */}
+                    <div className="p-5">
+
+                        {/* Venue Details */}
+                        <div className="grid grid-cols-2 gap-3">
+
+                            {/* Capacity */}
+                            <div className="rounded-2xl bg-gray-50 p-3.5 transition group-hover:bg-yellow-50">
+
+                                <div className="flex items-center gap-2">
+
+                                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm shadow-sm">
+                                        👥
+                                    </div>
+
+                                    <div>
+                                        <p className="text-[10px] font-medium uppercase tracking-wide text-gray-400">
+                                            Capacity
+                                        </p>
+
+                                        <p className="mt-0.5 text-sm font-bold text-gray-900">
+                                            {venue.capacity} guests
+                                        </p>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            {/* Venue Type */}
+                            <div className="rounded-2xl bg-gray-50 p-3.5 transition group-hover:bg-yellow-50">
+
+                                <div className="flex items-center gap-2">
+
+                                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm shadow-sm">
+                                        🏛
+                                    </div>
+
+                                    <div>
+                                        <p className="text-[10px] font-medium uppercase tracking-wide text-gray-400">
+                                            Type
+                                        </p>
+
+                                        <p className="mt-0.5 truncate text-sm font-bold text-gray-900">
+                                            {venue.venue_type || "Venue"}
+                                        </p>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        {/* Bottom */}
+                        <div className="mt-5 flex items-end justify-between gap-4 border-t border-gray-100 pt-5">
+
+                            <div>
+
+                                <p className="text-xs font-medium text-gray-400">
+                                    Starting from
+                                </p>
+
+                                <div className="mt-1 flex items-baseline gap-1">
+
+                                    <span className="text-2xl font-extrabold text-gray-950">
+                                        ₹
+                                        {Number(
+                                            venue.price
+                                        ).toLocaleString("en-IN")}
+                                    </span>
+
+                                    <span className="text-xs text-gray-400">
+                                        /day
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+
+                            <Link
+                                to={`/venues/${venue.id}`}
+                                className="inline-flex items-center gap-2 rounded-xl bg-gray-950 px-5 py-3 text-sm font-semibold text-white transition duration-300 hover:bg-yellow-400 hover:text-gray-950"
+                            >
+                                View Venue
+
+                                <svg
+                                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                >
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth="2"
+                                        d="M9 5l7 7-7 7"
+                                    />
+                                </svg>
+
+                            </Link>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            ))
+
+        ) : (
+
+            /* ================= NO VENUES ================= */
+            <div className="col-span-full rounded-3xl border border-dashed border-gray-300 bg-white px-6 py-20 text-center">
+
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-yellow-50 text-3xl">
+                    🏛
+                </div>
+
+                <h3 className="mt-5 text-xl font-bold text-gray-900">
+                    No venues found
+                </h3>
+
+                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">
+                    We couldn't find any venues matching your search.
+                    Try another location or search term.
+                </p>
+
+                <button
+                    onClick={() => {
+                        setSearch("");
+                        setLocation("");
+                    }}
+                    className="mt-6 rounded-xl bg-gray-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-yellow-400 hover:text-gray-950"
+                >
+                    Clear Search
+                </button>
 
             </div>
-            
-        </section>
 
-      </div>
-    </>
-  );
+        )}
+
+    </div>
+
+
+    {/* Mobile View All */}
+    {venues.length > 0 && (
+        <div className="mt-7 text-center sm:hidden">
+
+            <Link
+                to="/venues"
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition hover:border-yellow-400 hover:bg-yellow-50"
+            >
+                View all venues
+                <span>→</span>
+            </Link>
+
+        </div>
+    )}
+
+</section>
+
+                {/* ================= WHY BOOKMYVENUE ================= */}
+                <section className="border-y border-gray-200 bg-white">
+
+                    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+
+                        <div className="text-center">
+
+                            <p className="text-sm font-semibold uppercase tracking-wider text-yellow-500">
+                                Why BookMyVenue
+                            </p>
+
+                            <h2 className="mt-2 text-3xl font-bold text-gray-900">
+                                Everything you need to book with confidence
+                            </h2>
+
+                        </div>
+
+                        <div className="mt-12 grid gap-8 md:grid-cols-3">
+
+                            <div className="rounded-2xl bg-slate-50 p-7 text-center">
+                                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-100 text-2xl">
+                                    🔎
+                                </div>
+
+                                <h3 className="mt-5 text-lg font-bold text-gray-900">
+                                    Easy Discovery
+                                </h3>
+
+                                <p className="mt-2 text-sm leading-6 text-gray-500">
+                                    Search and discover venues based on
+                                    location and your event requirements.
+                                </p>
+                            </div>
+
+                            <div className="rounded-2xl bg-slate-50 p-7 text-center">
+                                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-100 text-2xl">
+                                    ✅
+                                </div>
+
+                                <h3 className="mt-5 text-lg font-bold text-gray-900">
+                                    Simple Booking
+                                </h3>
+
+                                <p className="mt-2 text-sm leading-6 text-gray-500">
+                                    Check availability, choose your date and
+                                    book your preferred venue easily.
+                                </p>
+                            </div>
+
+                            <div className="rounded-2xl bg-slate-50 p-7 text-center">
+                                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-100 text-2xl">
+                                    🔐
+                                </div>
+
+                                <h3 className="mt-5 text-lg font-bold text-gray-900">
+                                    Secure Payments
+                                </h3>
+
+                                <p className="mt-2 text-sm leading-6 text-gray-500">
+                                    Enjoy a secure and reliable booking
+                                    experience from start to finish.
+                                </p>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                {/* ================= BECOME OWNER ================= */}
+                <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+
+                    <div className="relative overflow-hidden rounded-3xl bg-gray-900 px-6 py-14 text-center sm:px-12 lg:px-20">
+
+                        {/* Decorative circles */}
+                        <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-yellow-400/20 blur-2xl"></div>
+                        <div className="absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-yellow-400/10 blur-2xl"></div>
+
+                        <div className="relative">
+
+                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-yellow-400 text-3xl">
+                                🏛️
+                            </div>
+
+                            <h2 className="mt-6 text-3xl font-bold text-white sm:text-4xl">
+                                Own a Hall or Auditorium?
+                            </h2>
+
+                            <p className="mx-auto mt-4 max-w-2xl text-gray-300">
+                                Join BookMyVenue as a venue owner and start
+                                receiving booking requests from customers
+                                across Kerala.
+                            </p>
+
+                            <Link
+                                to="/owner/become-owner"
+                                className="mt-8 inline-flex items-center gap-2 rounded-xl bg-yellow-400 px-7 py-3.5 font-semibold text-gray-900 transition hover:bg-yellow-300"
+                            >
+                                Become a Venue Owner
+                                <span>→</span>
+                            </Link>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </main>
+
+            <Footer />
+        </>
+    );
 }
 
 export default HomePage;

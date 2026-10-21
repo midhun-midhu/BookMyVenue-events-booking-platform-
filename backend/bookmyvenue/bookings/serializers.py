@@ -3,6 +3,10 @@ from .models import Booking
 
 class BookingSerializer(serializers.ModelSerializer):
 
+    customer_name = serializers.CharField(source="user.username", read_only=True)
+
+    owner_name = serializers.CharField(source="venue.owner.username",read_only=True)
+
     venue_name = serializers.CharField(source="venue.name",read_only=True)
 
     venue_image = serializers.ImageField( source="venue.image",read_only=True)
@@ -24,6 +28,8 @@ class BookingSerializer(serializers.ModelSerializer):
             "total_amount",
             "status",
 
+            "customer_name",
+            "owner_name",
             "venue_name",
             "venue_location",
             "venue_image",
@@ -32,6 +38,8 @@ class BookingSerializer(serializers.ModelSerializer):
 
         read_only_fields = [
             "user",
+            "customer_name",
+            "owner_name",
             "venue_name",
             "venue_location",
             "venue_image",
