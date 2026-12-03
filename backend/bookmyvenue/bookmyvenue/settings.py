@@ -47,6 +47,8 @@ INSTALLED_APPS = [
     'bookings',
     'Payments',
     'Owners',
+    'wishlist',
+    'reviews',
     'rest_framework',
     'corsheaders',
 ]

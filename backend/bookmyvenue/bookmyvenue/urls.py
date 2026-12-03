@@ -16,6 +16,8 @@ urlpatterns = [
     path('api/bookings/', include('bookings.urls')),
     path('api/payments/', include('Payments.urls')),
     path('api/owner/', include('Owners.urls')),
+    path("api/wishlist/", include("wishlist.urls")),
+    path('api/reviews/', include('reviews.urls')),
 
     path('api/token/', TokenObtainPairView.as_view()),
     path('api/token/refresh/', TokenRefreshView.as_view()),

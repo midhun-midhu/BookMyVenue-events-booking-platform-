@@ -6,10 +6,16 @@ from django.conf import settings
 import stripe
 
 from .models import Booking,TimeSlot
+from datetime import datetime
 from Payments.models import Payment
 from .serializers import BookingSerializer
 from django.shortcuts import get_object_or_404
 
+from django.db import transaction
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+
+from venues.models import Venue
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -19,8 +25,6 @@ stripe.api_key = settings.STRIPE_SECRET_KEY
 @permission_classes([IsAuthenticated])
 def get_bookings(request):
 
-    print("USER:", request.user)
-    print("AUTH:", request.META.get("HTTP_AUTHORIZATION"))
 
     bookings = Booking.objects.filter(user=request.user).order_by("-created_at")
 
@@ -29,29 +33,88 @@ def get_bookings(request):
     return Response(serializer.data)
 
 
-# CREATE Booking
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_booking(request):
-
-    print("USER:", request.user)
-    print("DATA:", request.data)
-
     serializer = BookingSerializer(data=request.data)
 
-    if serializer.is_valid():
-
-        serializer.save(user=request.user)
-        
-
+    if not serializer.is_valid():
         return Response(
-            serializer.data,
-            status=status.HTTP_201_CREATED,
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
         )
-    
+
+    validated_data = serializer.validated_data
+
+    venue = validated_data["venue"]
+    time_slot = validated_data["time_slot"]
+    booking_date = validated_data["booking_date"]
+    guest_count = validated_data["guest_count"]
+
+    # Reject past dates.
+    if booking_date < timezone.localdate():
+        return Response(
+            {"error": "Booking date cannot be in the past."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Only approved venues can be booked.
+    if venue.status != "APPROVED":
+        return Response(
+            {"error": "This venue is not available for booking."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Validate guest capacity.
+    if guest_count < 1 or guest_count > venue.capacity:
+        return Response(
+            {
+                "error": (
+                    f"Guest count must be between 1 and "
+                    f"{venue.capacity}."
+                )
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Serialize booking creation for the same venue.
+    # This assumes your project uses a database that supports
+    # SELECT FOR UPDATE, such as PostgreSQL.
+    with transaction.atomic():
+
+        locked_venue = get_object_or_404(
+            Venue.objects.select_for_update(),
+            id=venue.id,
+            status="APPROVED"
+        )
+
+        booking_exists = Booking.objects.filter(
+            venue=locked_venue,
+            booking_date=booking_date,
+            time_slot=time_slot,
+            status__in=["PENDING", "ACCEPTED"]
+        ).exists()
+
+        if booking_exists:
+            return Response(
+                {
+                    "available": False,
+                    "error": (
+                        "This time slot is no longer available. "
+                        "Please choose another slot."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT
+            )
+
+        booking = serializer.save(
+            user=request.user,
+            venue=locked_venue
+        )
+
     return Response(
-        serializer.errors,
-        status=status.HTTP_400_BAD_REQUEST,
+        BookingSerializer(booking).data,
+        status=status.HTTP_201_CREATED
     )
 
 
@@ -105,7 +168,54 @@ def create_payment_intent(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def complete_booking(request, id):
 
+    booking = get_object_or_404(
+        Booking.objects.select_related("venue", "time_slot"),
+        id=id
+    )
+
+    # Only the venue owner can complete this booking.
+    if booking.venue.owner_id != request.user.id:
+        return Response(
+            {"error": "You are not allowed to complete this booking."},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    # Only accepted bookings can be completed.
+    if booking.status != Booking.Status.ACCEPTED:
+        return Response(
+            {"error": "Only accepted bookings can be completed."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Check whether the booked event has finished.
+    event_end = datetime.combine(
+        booking.booking_date,
+        booking.time_slot.end_time
+    )
+
+    event_end = timezone.make_aware(
+        event_end,
+        timezone.get_current_timezone()
+    )
+
+    if timezone.now() < event_end:
+        return Response(
+            {"error": "The event has not finished yet."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    booking.status = Booking.Status.COMPLETED
+    booking.save(update_fields=["status"])
+
+    return Response({
+        "message": "Booking completed successfully.",
+        "booking_id": booking.id,
+        "status": booking.status
+    })
 
 
 @api_view(["GET"])
@@ -146,20 +256,66 @@ def cancel_booking(request, id):
 
 @api_view(["POST"])
 def check_availability(request):
+    venue_id = request.data.get("venue")
+    booking_date_raw = request.data.get("booking_date")
+    time_slot_id = request.data.get("time_slot")
 
-    venue = request.data.get("venue")
-    booking_date = request.data.get("booking_date")
-    time_slot = request.data.get("time_slot")
+    # Validate required fields
+    if not venue_id or not booking_date_raw or not time_slot_id:
+        return Response(
+            {
+                "error": "Venue, booking date, and time slot are required."
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
+    # Validate IDs
+    try:
+        venue_id = int(venue_id)
+        time_slot_id = int(time_slot_id)
+    except (TypeError, ValueError):
+        return Response(
+            {"error": "Invalid venue or time slot ID."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Validate date format
+    booking_date = parse_date(str(booking_date_raw))
+
+    if booking_date is None:
+        return Response(
+            {"error": "Invalid booking date. Use YYYY-MM-DD."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if booking_date < timezone.localdate():
+        return Response(
+            {"error": "Booking date cannot be in the past."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Only publicly approved venues can be booked.
+    venue = get_object_or_404(
+        Venue,
+        id=venue_id,
+        status="APPROVED"
+    )
+
+    # Validate the selected time slot.
+    get_object_or_404(TimeSlot, id=time_slot_id)
+
+    # Pending and accepted bookings occupy the slot.
     booking_exists = Booking.objects.filter(
-        venue_id=venue,
+        venue=venue,
         booking_date=booking_date,
-        time_slot_id=time_slot,
-    ).exclude(
-        status="CANCELLED"
+        time_slot_id=time_slot_id,
+        status__in=["PENDING", "ACCEPTED"]
     ).exists()
 
     return Response({
+        "venue": venue.id,
+        "booking_date": booking_date.isoformat(),
+        "time_slot": time_slot_id,
         "available": not booking_exists
     })
 

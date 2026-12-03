@@ -7,6 +7,7 @@ import RegisterPage from "./pages/RegisterPage";
 import LoginPage from "./pages/LoginPage";
 import VenueDetailsPage from "./pages/VenueDetailsPage";
 import CheckoutPage from "./pages/checkoutpage";
+import WishlistPage from "./pages/WishlistPage";
 import PaymentPage from "./pages/PaymentPage";
 import BookingSuccessPage from "./pages/BookingSuccessPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
@@ -65,6 +66,9 @@ function App() {
       />
       <Route
         path="/checkout"element={<CheckoutPage />}
+      />
+      <Route
+        path="/wishlist"element={<WishlistPage />}
       />
       <Route
         path="/payment"element={<PaymentPage />}

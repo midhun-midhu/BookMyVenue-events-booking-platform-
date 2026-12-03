@@ -45,3 +45,7 @@ class BookingSerializer(serializers.ModelSerializer):
             "venue_image",
             "time_slot_name",
         ]
+
+
+
+
